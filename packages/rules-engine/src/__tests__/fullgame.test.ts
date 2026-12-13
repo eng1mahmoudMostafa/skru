@@ -25,8 +25,8 @@ function playDeal(state: GameState, random: { rngState: number }) {
 
     if (legal.awaitingResolution) {
       const pending = state.pendingDraw!;
-      if (pending.card.specialType === 'replica' && roll < 0.3) {
-        resolveDraw(state, playerId, { action: 'replica', slotIndex: Math.floor(nextRandom(random) * 4) });
+      if (pending.card.specialType === 'basra' && roll < 0.3) {
+        resolveDraw(state, playerId, { action: 'basra', slotIndex: Math.floor(nextRandom(random) * 4) });
       } else if (pending.card.rank === '7' || pending.card.rank === '8') {
         useCommand(state, playerId, { kind: 'peek_own', slotIndex: Math.floor(nextRandom(random) * 4) });
       } else if (pending.card.rank === '9' || pending.card.rank === '10') {
@@ -146,7 +146,9 @@ describe('a full round of four deals', () => {
     const current = state.currentPlayerId!;
     const before = handOf(state, current).length;
     autoPlay(state, current);
-    expect(handOf(state, current)).toHaveLength(before);
+    // Hands move now: a match takes one off, taking the centre adds one.
+    expect(Math.abs(handOf(state, current).length - before)).toBeLessThanOrEqual(1);
+    expect(handOf(state, current).length).toBeGreaterThan(0);
     expect(state.currentPlayerId).not.toBe(current);
   });
 });

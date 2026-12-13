@@ -23,6 +23,7 @@ export function GameTable({
   handlers,
   myId,
   revealedSlots,
+  unreadChatFrom = [],
 }: {
   state: SerializedState;
   hostId: string;
@@ -31,6 +32,8 @@ export function GameTable({
   myId: string;
   /** Slots the player is allowed to see right now: peeks flip back down after the reveal window. */
   revealedSlots: number[];
+  /** Players with a chat message the viewer has not opened yet. */
+  unreadChatFrom?: string[];
 }) {
   const me = state.players.find((player) => player.id === myId);
   const opponents = state.players.filter((player) => player.id !== myId);
@@ -47,6 +50,7 @@ export function GameTable({
               isTurn={state.currentPlayerId === player.id}
               isHost={player.id === hostId}
               speaking={speakingIds.includes(player.id)}
+              hasUnreadChat={unreadChatFrom.includes(player.id)}
             />
             <div className="flex justify-center gap-1.5">
               {Array.from({ length: 4 }).map((_, slotIndex) => {
@@ -126,7 +130,7 @@ export function GameTable({
           {me ? <span>· نقاط الجولة: {formatNumber(me.roundScore)}</span> : null}
           {me ? <span>· المجموع: {formatNumber(me.score)}</span> : null}
         </div>
-        <div className="flex gap-1 sm:gap-2">
+        <div className="flex flex-wrap justify-center gap-1 sm:gap-2">
           {(state.mySlots ?? []).map((slot, slotIndex) => {
             const known = slot && slot !== 'hidden' ? (slot as Card) : null;
             const faceUp = known !== null && revealedSlots.includes(slotIndex);

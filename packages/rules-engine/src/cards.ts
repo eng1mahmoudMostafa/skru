@@ -3,14 +3,11 @@ import type { Card, SpecialType, Suit } from './types.js';
 /**
  * Card value table.
  *
- * Verified sources (see RULES_RESEARCH.md) describe the deck and the special
- * cards but do NOT publish a numeric value table. The Egyptian physical decks
- * (Nilco / Ektny) value every command card at 10 points. The product spec asks
- * for 15 for the three named specials, so 15 is the default here and the whole
- * table is one constant: change `SPECIAL_CARD_VALUE` to 10 to match the printed
- * decks, and nothing else in the engine has to move.
+ * The named special cards (عين سيد، خد وهات، خود بس، بصرا) are worth 10, matching the
+ * printed Egyptian decks; the two سكرو cards carry their own values (0 and 25) and
+ * never use this constant.
  */
-export const SPECIAL_CARD_VALUE = 15;
+export const SPECIAL_CARD_VALUE = 10;
 
 export const FACE_CARD_VALUE = 10;
 export const ACE_VALUE = 1;
@@ -32,8 +29,37 @@ export const RANK_LABELS: Record<string, string> = {
 export const SPECIAL_LABELS: Record<SpecialType, string> = {
   eye_master: 'عين سيد',
   swap: 'مبادلة',
-  replica: 'نسخة طبق الأصل',
+  basra: 'بصرا',
+  take_give: 'خد وهات',
+  give_only: 'خود بس',
+  skru_green: 'سكرو خضراء',
+  skru_red: 'سكرو حمراء',
 };
+
+/** The two Skru cards carry their own values; every other special keeps SPECIAL_CARD_VALUE. */
+export const SKRU_GREEN_VALUE = 0;
+export const SKRU_RED_VALUE = 25;
+
+export const SPECIAL_VALUES: Record<SpecialType, number> = {
+  eye_master: SPECIAL_CARD_VALUE,
+  swap: SPECIAL_CARD_VALUE,
+  basra: SPECIAL_CARD_VALUE,
+  take_give: SPECIAL_CARD_VALUE,
+  give_only: SPECIAL_CARD_VALUE,
+  skru_green: SKRU_GREEN_VALUE,
+  skru_red: SKRU_RED_VALUE,
+};
+
+
+export const SPECIAL_ORDER: SpecialType[] = [
+  'eye_master',
+  'swap',
+  'basra',
+  'take_give',
+  'give_only',
+  'skru_green',
+  'skru_red',
+];
 
 export function cardValue(rank: string): number {
   if (rank === 'A') return ACE_VALUE;
@@ -89,14 +115,13 @@ export function buildDeck(options: DeckOptions = {}): Card[] {
       });
     }
   }
-  const specials: SpecialType[] = ['eye_master', 'swap', 'replica'];
-  for (const type of specials) {
+  for (const type of SPECIAL_ORDER) {
     for (let i = 0; i < specialsPerType; i++) {
       cards.push({
         id: `${type}-${i + 1}`,
         suit: null,
         rank: null,
-        value: SPECIAL_CARD_VALUE,
+        value: SPECIAL_VALUES[type],
         kind: 'special',
         specialType: type,
         label: SPECIAL_LABELS[type],

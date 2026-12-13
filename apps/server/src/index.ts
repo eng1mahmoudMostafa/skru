@@ -13,7 +13,9 @@ import {
   noteSilentViolation,
   resolveDraw,
   startGame,
+  playMatch,
   takeCenter,
+  takeCenterIntoHand,
   useCommand,
   type Ack,
   type AckError,
@@ -469,6 +471,36 @@ io.on('connection', (socket) => {
     await withLock(room, async () => {
       try {
         takeCenter(room.state, socket.data.playerId ?? '', Number(payload.slotIndex));
+        await afterAction(room);
+        ok(ack);
+      } catch (error) {
+        const info = toAckError(error);
+        fail(ack, info.code, info.message);
+      }
+    });
+  });
+
+  socket.on('game:match', async (payload, ack) => {
+    const room = await roomOf(socket);
+    if (!room) return fail(ack, 'no_room', 'مش في غرفة');
+    await withLock(room, async () => {
+      try {
+        playMatch(room.state, socket.data.playerId ?? '', Number(payload.slotIndex));
+        await afterAction(room);
+        ok(ack);
+      } catch (error) {
+        const info = toAckError(error);
+        fail(ack, info.code, info.message);
+      }
+    });
+  });
+
+  socket.on('game:take-center', async (ack) => {
+    const room = await roomOf(socket);
+    if (!room) return fail(ack, 'no_room', 'مش في غرفة');
+    await withLock(room, async () => {
+      try {
+        takeCenterIntoHand(room.state, socket.data.playerId ?? '');
         await afterAction(room);
         ok(ack);
       } catch (error) {

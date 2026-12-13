@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   autoPlay,
+  playMatch,
+  takeCenterIntoHand,
+  buildDeck,
   callSkru,
   drawCard,
   getLegalActions,
@@ -10,6 +13,7 @@ import {
   RuleError,
   serializeFor,
   takeCenter,
+  useCommand,
   useCommand,
 } from '../index.js';
 import { cardOf, forceNextDraw, makeGame, specialOf } from './helpers.js';
@@ -27,7 +31,7 @@ describe('deal set-up', () => {
     }
     expect(state.discard).toHaveLength(1);
     expect(state.discard[0].kind).not.toBe('special');
-    expect(state.deck.length).toBe(64 - 16 - 1);
+    expect(state.deck.length).toBe(buildDeck().length - 16 - 1);
     expect(state.currentPlayerId).not.toBe(state.dealerId);
   });
 });
@@ -118,27 +122,127 @@ describe('the three turn options', () => {
     expect(handCount(state, current)).toBe(4);
   });
 
-  it('replica throws one of your own cards away', () => {
+  it('basra throws one of your own cards away', () => {
     const state = makeGame(4);
     const current = state.currentPlayerId!;
-    const replica = specialOf('replica');
-    forceNextDraw(state, replica);
+    const basra = specialOf('basra');
+    forceNextDraw(state, basra);
     drawCard(state, current);
     expect(getLegalActions(state, current).canReplica).toBe(true);
     const removed = handOf(state, current)[1];
-    resolveDraw(state, current, { action: 'replica', slotIndex: 1 });
+    resolveDraw(state, current, { action: 'basra', slotIndex: 1 });
     expect(handOf(state, current)[1]).toBeNull();
     expect(handCount(state, current)).toBe(3);
-    expect(state.discard.slice(-2).map((card) => card.id)).toEqual([removed!.id, replica.id]);
+    expect(state.discard.slice(-2).map((card) => card.id)).toEqual([removed!.id, basra.id]);
   });
 
-  it('rejects replica when the drawn card is not a replica', () => {
+  it('rejects basra when the drawn card is not a basra', () => {
     const state = makeGame(4);
     const current = state.currentPlayerId!;
     forceNextDraw(state, cardOf('5'));
     drawCard(state, current);
     expect(getLegalActions(state, current).canReplica).toBe(false);
-    expect(() => resolveDraw(state, current, { action: 'replica', slotIndex: 0 })).toThrowError(/النسخ/);
+    expect(() => resolveDraw(state, current, { action: 'basra', slotIndex: 0 })).toThrowError(/النسخ/);
+  });
+});
+
+describe('turn model: match the centre or take it', () => {
+  it('puts a matching card on the centre and shrinks the hand', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    const centre = cardOf('9');
+    state.discard.push(centre);
+    const hand = handOf(state, current);
+    hand[2] = { ...cardOf('9'), id: 'match-9' };
+    const before = handCount(state, current);
+    const legal = getLegalActions(state, current);
+    expect(legal.canPlayMatch).toBe(true);
+    expect(legal.matchingSlots).toContain(2);
+    playMatch(state, current, 2);
+    expect(handCount(state, current)).toBe(before - 1);
+    expect(state.discard[state.discard.length - 1].id).toBe('match-9');
+    expect(state.currentPlayerId).not.toBe(current);
+  });
+
+  it('rejects a card that does not match the centre', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    state.discard.push(cardOf('9'));
+    handOf(state, current)[0] = { ...cardOf('4'), id: 'wrong-4' };
+    expect(() => playMatch(state, current, 0)).toThrowError(/مطابقة/);
+  });
+
+  it('taking the centre card grows the hand and flips the previous centre', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    const below = cardOf('3');
+    const centre = cardOf('K');
+    state.discard.push(below, centre);
+    const before = handCount(state, current);
+    expect(getLegalActions(state, current).canTakeCenterIntoHand).toBe(true);
+    takeCenterIntoHand(state, current);
+    expect(handCount(state, current)).toBe(before + 1);
+    expect(handOf(state, current).some((card) => card?.id === centre.id)).toBe(true);
+    expect(state.discard[state.discard.length - 1].id).toBe(below.id);
+    expect(state.currentPlayerId).not.toBe(current);
+  });
+
+  it('keeps slot knowledge lined up when a hand card leaves', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    state.discard.push(cardOf('9'));
+    const hand = handOf(state, current);
+    hand[1] = { ...cardOf('9'), id: 'match-1' };
+    hand[2] = { ...cardOf('6'), id: 'known-2' };
+    state.knowledge[current] = [...(state.knowledge[current] ?? []), { playerId: current, slotIndex: 2, card: hand[2]! }];
+    playMatch(state, current, 1);
+    const known = state.knowledge[current].find((item) => item.card.id === 'known-2');
+    expect(known?.slotIndex).toBe(1);
+  });
+});
+
+describe('give cards', () => {
+  it('خد وهات trades one card each way, face down', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    const other = state.players.find((player) => player.id !== current)!.id;
+    const takeGive = specialOf('take_give');
+    forceNextDraw(state, takeGive);
+    drawCard(state, current);
+    const myBefore = handCount(state, current);
+    const theirBefore = handCount(state, other);
+    const givenCard = handOf(state, current)[0]!;
+    const reveals = useCommand(state, current, { kind: 'take_give', mySlot: 0, targetPlayerId: other });
+    expect(reveals).toHaveLength(0);
+    expect(handCount(state, current)).toBe(myBefore);
+    expect(handCount(state, other)).toBe(theirBefore);
+    expect(handOf(state, other).some((card) => card?.id === givenCard.id)).toBe(true);
+    expect(state.currentPlayerId).not.toBe(current);
+  });
+
+  it('خود بس hands one card over with nothing back', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    const other = state.players.find((player) => player.id !== current)!.id;
+    forceNextDraw(state, specialOf('give_only'));
+    drawCard(state, current);
+    const myBefore = handCount(state, current);
+    const theirBefore = handCount(state, other);
+    useCommand(state, current, { kind: 'give_only', mySlot: 0, targetPlayerId: other });
+    expect(handCount(state, current)).toBe(myBefore - 1);
+    expect(handCount(state, other)).toBe(theirBefore + 1);
+    expect(state.currentPlayerId).not.toBe(current);
+  });
+
+  it('rejects خد وهات when the drawn card is something else', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    const other = state.players.find((player) => player.id !== current)!.id;
+    forceNextDraw(state, cardOf('5'));
+    drawCard(state, current);
+    expect(() => useCommand(state, current, { kind: 'take_give', mySlot: 0, targetPlayerId: other })).toThrowError(
+      /خد وهات/,
+    );
   });
 });
 

@@ -254,8 +254,11 @@ export function getLegalActions(state: GameState, playerId: string): LegalAction
   return {
     canDraw: isTurn && !pending,
     canTakeCenter: isTurn && !pending && state.discard.length > 0,
-    canReplica: Boolean(pending && pending.card.specialType === 'replica'),
+    canReplica: Boolean(pending && pending.card.specialType === 'basra'),
     canSkru: isTurn && !pending && !state.skruCallerId && state.turnNumber >= SKRU_MIN_TURNS,
+    canPlayMatch: isTurn && !pending && matchingSlots(state, playerId).length > 0,
+    canTakeCenterIntoHand: isTurn && !pending && state.discard.length > 0,
+    matchingSlots: isTurn && !pending ? matchingSlots(state, playerId) : [],
     awaitingResolution: Boolean(pending),
     pendingCardIsCommand: Boolean(pending && isCommandCard(pending.card)),
   };
@@ -276,7 +279,7 @@ export function drawCard(state: GameState, playerId: string): Card {
 export type ResolveAction =
   | { action: 'swap'; slotIndex: number }
   | { action: 'discard' }
-  | { action: 'replica'; slotIndex: number };
+  | { action: 'basra'; slotIndex: number };
 
 export function resolveDraw(state: GameState, playerId: string, move: ResolveAction): void {
   assertTurn(state, playerId);
@@ -297,7 +300,7 @@ export function resolveDraw(state: GameState, playerId: string, move: ResolveAct
     state.discard.push(pending.card);
     addLog(state, 'turn_discard', `${player.nickname} رمى الورقة المسحوبة على الأرض`, playerId);
   } else {
-    if (pending.card.specialType !== 'replica') throw new RuleError('not_replica', 'النسخ متاح بس لو سحبت بطاقة نسخة طبق الأصل');
+    if (pending.card.specialType !== 'basra') throw new RuleError('not_basra', 'النسخ متاح بس لو سحبت بطاقة بصرا');
     assertSlot(hand, move.slotIndex);
     const removed = hand[move.slotIndex];
     hand[move.slotIndex] = null;
@@ -306,7 +309,7 @@ export function resolveDraw(state: GameState, playerId: string, move: ResolveAct
     state.knowledge[playerId] = (state.knowledge[playerId] ?? []).filter(
       (item) => !(item.playerId === playerId && item.slotIndex === move.slotIndex),
     );
-    addLog(state, 'turn_replica', `${player.nickname} رمى بطاقة من إيده بالنسخة (بقى عنده ${handCount(state, playerId)})`, playerId);
+    addLog(state, 'turn_basra', `${player.nickname} رمى بطاقة من إيده بالنسخة (بقى عنده ${handCount(state, playerId)})`, playerId);
   }
 
   state.pendingDraw = null;
@@ -336,12 +339,93 @@ export function takeCenter(state: GameState, playerId: string, slotIndex: number
   endTurn(state, playerId);
 }
 
+
+/**
+ * Remove one card from a hand and keep slot-based knowledge lined up.
+ *
+ * Hands are not fixed at four any more: they grow when a player takes the centre card
+ * and shrink when a card goes down on the centre, so removing a slot shifts the slots
+ * after it. Every viewer's knowledge of that hand is re-keyed with it.
+ */
+function removeFromHand(state: GameState, playerId: string, slotIndex: number): Card {
+  const hand = handOf(state, playerId);
+  const card = hand[slotIndex];
+  if (!card) throw new RuleError('empty_slot', 'المكان ده فاضي');
+  hand.splice(slotIndex, 1);
+  state.hands[playerId] = hand;
+  for (const viewer of Object.keys(state.knowledge)) {
+    state.knowledge[viewer] = (state.knowledge[viewer] ?? [])
+      .filter((item) => !(item.playerId === playerId && item.slotIndex === slotIndex))
+      .map((item) =>
+        item.playerId === playerId && item.slotIndex > slotIndex ? { ...item, slotIndex: item.slotIndex - 1 } : item,
+      );
+  }
+  return card;
+}
+
+/** Slots in this player's hand that match the centre card's rank. */
+export function matchingSlots(state: GameState, playerId: string): number[] {
+  const top = state.discard[state.discard.length - 1];
+  if (!top || !top.rank) return [];
+  return handOf(state, playerId)
+    .map((card, index) => (card && card.kind !== 'special' && card.rank === top.rank ? index : -1))
+    .filter((index) => index >= 0);
+}
+
+/** Put a matching card from the hand on the centre pile; the hand shrinks by one. */
+export function playMatch(state: GameState, playerId: string, slotIndex: number): Card {
+  assertTurn(state, playerId);
+  if (state.pendingDraw) throw new RuleError('resolve_draw_first', 'لازم تحل الورقة المسحوبة الأول');
+  const top = state.discard[state.discard.length - 1];
+  if (!top) throw new RuleError('no_center_card', 'مفيش بطاقة على الأرض');
+  const player = playerById(state, playerId);
+  const hand = handOf(state, playerId);
+  const card = hand[slotIndex];
+  if (!card) throw new RuleError('empty_slot', 'المكان ده فاضي');
+  if (!top.rank || card.kind === 'special' || card.rank !== top.rank) {
+    throw new RuleError('no_match', 'البطاقة دي مش مطابقة للبطاقة المركزية');
+  }
+  removeFromHand(state, playerId, slotIndex);
+  state.discard.push(card);
+  addLog(
+    state,
+    'turn_match',
+    `${player.nickname} نزّل ${card.label} على المركزية (بقى معاه ${handCount(state, playerId)} ورقات)`,
+    playerId,
+  );
+  endTurn(state, playerId);
+  return card;
+}
+
+/** Take the centre card into the hand; the hand grows by one. */
+export function takeCenterIntoHand(state: GameState, playerId: string): Card {
+  assertTurn(state, playerId);
+  if (state.pendingDraw) throw new RuleError('resolve_draw_first', 'لازم تحل الورقة المسحوبة الأول');
+  const top = state.discard.pop();
+  if (!top) throw new RuleError('no_center_card', 'مفيش بطاقة على الأرض');
+  const player = playerById(state, playerId);
+  const hand = handOf(state, playerId);
+  hand.push(top);
+  state.hands[playerId] = hand;
+  recordKnowledge(state, playerId, { playerId, slotIndex: hand.length - 1, card: top });
+  addLog(
+    state,
+    'turn_take_center',
+    `${player.nickname} خد البطاقة المركزية في إيده (بقى معاه ${handCount(state, playerId)} ورقات)`,
+    playerId,
+  );
+  endTurn(state, playerId);
+  return top;
+}
+
 export type CommandEffect =
   | { kind: 'peek_own'; slotIndex: number }
   | { kind: 'peek_other'; targetPlayerId: string; slotIndex: number }
   | { kind: 'eye_master_all' }
   | { kind: 'eye_master_own'; slotIndices: [number, number] }
-  | { kind: 'swap_players'; mySlot: number; targetPlayerId: string; targetSlot: number };
+  | { kind: 'swap_players'; mySlot: number; targetPlayerId: string; targetSlot: number }
+  | { kind: 'take_give'; mySlot: number; targetPlayerId: string }
+  | { kind: 'give_only'; mySlot: number; targetPlayerId: string };
 
 export function useCommand(state: GameState, playerId: string, effect: CommandEffect): PeekReveal[] {
   assertTurn(state, playerId);
@@ -419,6 +503,40 @@ export function useCommand(state: GameState, playerId: string, effect: CommandEf
       addLog(state, 'swap_players', `${player.nickname} عمل مبادلة عمياني مع ${target.nickname}`, playerId, target.id);
       break;
     }
+    case 'take_give': {
+      if (card.specialType !== 'take_give') throw new RuleError('wrong_command', 'دي مش بطاقة خد وهات');
+      if (effect.targetPlayerId === playerId) throw new RuleError('bad_target', 'اختار لاعب تاني');
+      const targetHand = handOf(state, effect.targetPlayerId);
+      const given = removeFromHand(state, playerId, effect.mySlot);
+      const target = playerById(state, effect.targetPlayerId);
+      // Nobody sees the values: the card you take back is picked at random from their hand.
+      const takenIndex = targetHand.length > 0 ? randomInt(state, targetHand.length) : -1;
+      const taken = takenIndex >= 0 ? (removeFromHand(state, effect.targetPlayerId, takenIndex) as Card) : null;
+      const myHand = handOf(state, playerId);
+      if (taken) myHand.push(taken);
+      targetHand.push(given);
+      state.hands[playerId] = myHand;
+      state.hands[effect.targetPlayerId] = targetHand;
+      addLog(
+        state,
+        'turn_give',
+        `${player.nickname} عمل خد وهات مع ${target.nickname}: ادّاه ورقة وخد منه ورقة، الاتنين مقفولين`,
+        playerId,
+        target.id,
+      );
+      break;
+    }
+    case 'give_only': {
+      if (card.specialType !== 'give_only') throw new RuleError('wrong_command', 'دي مش بطاقة خود بس');
+      if (effect.targetPlayerId === playerId) throw new RuleError('bad_target', 'اختار لاعب تاني');
+      const given = removeFromHand(state, playerId, effect.mySlot);
+      const targetHand = handOf(state, effect.targetPlayerId);
+      targetHand.push(given);
+      state.hands[effect.targetPlayerId] = targetHand;
+      const target = playerById(state, effect.targetPlayerId);
+      addLog(state, 'turn_give', `${player.nickname} ادّى ورقة من عنده لـ ${target.nickname}`, playerId, target.id);
+      break;
+    }
     default:
       throw new RuleError('unknown_effect', 'أمر غير معروف');
   }
@@ -484,6 +602,16 @@ export function autoPlay(state: GameState, playerId: string): void {
   addLog(state, 'timeout', `${player.nickname} مسكش دوره، اتلعب دوره تلقائي`, playerId);
   if (state.pendingDraw && state.pendingDraw.playerId === playerId) {
     resolveDraw(state, playerId, { action: 'discard' });
+    return;
+  }
+  // The turn model: match the centre when you can, otherwise take the centre card.
+  const matches = matchingSlots(state, playerId);
+  if (matches.length > 0) {
+    playMatch(state, playerId, matches[0]);
+    return;
+  }
+  if (state.discard.length > 0) {
+    takeCenterIntoHand(state, playerId);
     return;
   }
   drawCard(state, playerId);

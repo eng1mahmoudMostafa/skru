@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Hand, Layers, LogOut, Repeat2, Sparkles } from 'lucide-react';
+import { ArrowRight, Gift, Hand, Layers, LogOut, Repeat2, Sparkles } from 'lucide-react';
 import type { PeekReveal, SerializedState } from '@skru/rules-engine';
 import { Button } from './ui/button';
 import { GameTable } from './GameTable';
@@ -20,7 +20,8 @@ import { cn } from '@/lib/cn';
 
 type Interaction =
   | { kind: 'idle' }
-  | { kind: 'pickSlot'; action: 'center' | 'replica' | 'swapDrawn' | 'peekOwn' }
+  | { kind: 'pickSlot'; action: 'center' | 'basra' | 'swapDrawn' | 'peekOwn' | 'takeGive' | 'giveOnly' | 'match' }
+  | { kind: 'giveTarget'; action: 'takeGive' | 'giveOnly'; mySlot: number }
   | { kind: 'peekOther' }
   | { kind: 'swapPlayers'; mySlot?: number }
   | { kind: 'eyeMasterOwn'; picked: number[] };
@@ -28,12 +29,16 @@ type Interaction =
 const HINTS: Record<string, string> = {
   idle: '',
   center: 'اختار بطاقة من إيدك تستبدلها بالمركزية (من غير ما تشوف اللي هتطلع).',
-  replica: 'اختار البطاقة اللي عايز ترميها من إيدك.',
+  basra: 'اختار البطاقة اللي عايز ترميها من إيدك.',
   swapDrawn: 'اختار مكان البطاقة المسحوبة في إيدك.',
   peekOwn: 'اختار بطاقة من إيدك تشوفها.',
   peekOther: 'اختار بطاقة عند لاعب تاني تشوفها.',
   swapPlayers: 'اختار بطاقتك الأول، وبعدين بطاقة الخصم.',
   eyeMasterOwn: 'اختار كارتين من إيدك (١ من ٢).',
+  takeGive: 'اختار ورقة من إيدك تدّيها، وبعدين اختار الخصم اللي تاخد منه ورقة.',
+  giveOnly: 'اختار ورقة من إيدك تدّيها، وبعدين اختار اللاعب اللي تاخدها.',
+  giveTarget: 'اختار اللاعب اللي هتاخد منه/تدّيله.',
+  match: 'اختار الورقة المطابقة للمركزية من إيدك.',
 };
 
 export function RoomClient({ code }: { code: string }) {
@@ -42,6 +47,7 @@ export function RoomClient({ code }: { code: string }) {
   const [interaction, setInteraction] = useState<Interaction>({ kind: 'idle' });
   const [localError, setLocalError] = useState<string | null>(null);
   const [reveals, setReveals] = useState<PeekReveal[]>([]);
+  const [unreadChatFrom, setUnreadChatFrom] = useState<string[]>([]);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const seenKnowledge = useRef<Set<string>>(new Set());
   // Stable identity: a new function on every render would keep restarting the 4s peek timer.
@@ -96,6 +102,13 @@ export function RoomClient({ code }: { code: string }) {
     return () => clearInterval(timer);
   }, [state?.phase, state?.currentPlayerId, state?.turnNumber, state?.settings.turnTimerSec, state]);
 
+  // A chat message from someone else leaves a badge on their avatar until the chat is opened.
+  useEffect(() => {
+    const last = chat[chat.length - 1];
+    if (!last || last.playerId === myId) return;
+    setUnreadChatFrom((current) => (current.includes(last.playerId) ? current : [...current, last.playerId]));
+  }, [chat, myId]);
+
   const names = useMemo(() => {
     const map: Record<string, string> = {};
     state?.players.forEach((player) => {
@@ -117,9 +130,11 @@ export function RoomClient({ code }: { code: string }) {
       const action = interaction.action;
       setInteraction({ kind: 'idle' });
       if (action === 'center') void call('game:center', { slotIndex });
-      if (action === 'replica') void call('game:resolve', { action: 'replica', slotIndex });
+      if (action === 'basra') void call('game:resolve', { action: 'basra', slotIndex });
       if (action === 'swapDrawn') void call('game:resolve', { action: 'swap', slotIndex });
       if (action === 'peekOwn') void call('game:command', { kind: 'peek_own', slotIndex });
+      if (action === 'takeGive' || action === 'giveOnly') setInteraction({ kind: 'giveTarget', action, mySlot: slotIndex });
+      if (action === 'match') void call('game:match', { slotIndex });
       return;
     }
     if (interaction.kind === 'swapPlayers' && interaction.mySlot === undefined) {
@@ -138,6 +153,16 @@ export function RoomClient({ code }: { code: string }) {
   };
 
   const onOpponentSlotClick = (playerId: string, slotIndex: number) => {
+    if (interaction.kind === 'giveTarget') {
+      const { action, mySlot } = interaction;
+      setInteraction({ kind: 'idle' });
+      void call('game:command', {
+        kind: action === 'takeGive' ? 'take_give' : 'give_only',
+        mySlot,
+        targetPlayerId: playerId,
+      });
+      return;
+    }
     if (interaction.kind === 'peekOther') {
       setInteraction({ kind: 'idle' });
       void call('game:command', { kind: 'peek_other', targetPlayerId: playerId, slotIndex });
@@ -176,7 +201,8 @@ export function RoomClient({ code }: { code: string }) {
     interaction.kind === 'pickSlot' ||
     interaction.kind === 'eyeMasterOwn' ||
     (interaction.kind === 'swapPlayers' && interaction.mySlot === undefined);
-  const canPickOpponent = interaction.kind === 'peekOther' || interaction.kind === 'swapPlayers';
+  const canPickOpponent =
+    interaction.kind === 'peekOther' || interaction.kind === 'swapPlayers' || interaction.kind === 'giveTarget';
 
   return (
     <main className="mx-auto max-w-3xl space-y-3 p-3 pb-24">
@@ -240,6 +266,7 @@ export function RoomClient({ code }: { code: string }) {
             speakingIds={voice.speakingIds}
             myId={myId}
             revealedSlots={myRevealedSlots}
+            unreadChatFrom={unreadChatFrom}
             handlers={{
               onMySlotClick: canPickMySlots ? onMySlotClick : undefined,
               onOpponentSlotClick: canPickOpponent ? onOpponentSlotClick : undefined,
@@ -312,8 +339,20 @@ export function RoomClient({ code }: { code: string }) {
                     مبادلة مع خصم
                   </Button>
                 ) : null}
-                {drawn.specialType === 'replica' ? (
-                  <Button variant="secondary" onClick={() => setInteraction({ kind: 'pickSlot', action: 'replica' })}>
+                {drawn.specialType === 'take_give' ? (
+                  <Button variant="secondary" onClick={() => setInteraction({ kind: 'pickSlot', action: 'takeGive' })}>
+                    <Repeat2 className="h-4 w-4" aria-hidden />
+                    خد وهات: اختار ورقة تدّيها
+                  </Button>
+                ) : null}
+                {drawn.specialType === 'give_only' ? (
+                  <Button variant="secondary" onClick={() => setInteraction({ kind: 'pickSlot', action: 'giveOnly' })}>
+                    <Gift className="h-4 w-4" aria-hidden />
+                    خود بس: ادّي ورقة
+                  </Button>
+                ) : null}
+                {drawn.specialType === 'basra' ? (
+                  <Button variant="secondary" onClick={() => setInteraction({ kind: 'pickSlot', action: 'basra' })}>
                     <Layers className="h-4 w-4" aria-hidden />
                     نسخ: ارمي بطاقة من إيدك
                   </Button>
@@ -333,15 +372,22 @@ export function RoomClient({ code }: { code: string }) {
                 </Button>
                 <Button
                   variant="secondary"
-                  disabled={!state.legal.canTakeCenter}
-                  onClick={() => setInteraction({ kind: 'pickSlot', action: 'center' })}
+                  disabled={!state.legal.canPlayMatch}
+                  onClick={() => setInteraction({ kind: 'pickSlot', action: 'match' })}
                 >
-                  استبدل بالمركزية
+                  نزّل ورقة مطابقة
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={!state.legal.canTakeCenterIntoHand}
+                  onClick={() => void call('game:take-center')}
+                >
+                  خد المركزية في إيدك
                 </Button>
                 <Button
                   variant="secondary"
                   disabled={!state.legal.canReplica}
-                  onClick={() => setInteraction({ kind: 'pickSlot', action: 'replica' })}
+                  onClick={() => setInteraction({ kind: 'pickSlot', action: 'basra' })}
                 >
                   نسخ (Replica)
                 </Button>
@@ -364,7 +410,12 @@ export function RoomClient({ code }: { code: string }) {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <EventLog entries={state.log} />
-        <ChatPanel messages={chat} onSend={(text) => void call('chat:send', { text })} disabled={isSpectator} />
+        <ChatPanel
+          messages={chat}
+          onSend={(text) => void call('chat:send', { text })}
+          disabled={isSpectator}
+          onSeen={() => setUnreadChatFrom([])}
+        />
       </div>
 
       <PeekOverlay reveals={reveals} names={names} onDone={clearReveals} />

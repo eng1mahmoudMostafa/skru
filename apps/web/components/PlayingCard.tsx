@@ -15,7 +15,11 @@ const SUIT_GLYPH: Record<string, string> = {
 const SPECIAL_GLYPH: Record<string, string> = {
   eye_master: '👁',
   swap: '🔁',
-  replica: '🗂',
+  basra: '🗂',
+  take_give: '🔀',
+  give_only: '🎁',
+  skru_green: '🟩',
+  skru_red: '🟥',
 };
 
 const SIZE = {

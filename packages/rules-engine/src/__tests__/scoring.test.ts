@@ -30,12 +30,25 @@ describe('card values', () => {
     expect(cardValue('K')).toBe(10);
   });
 
-  it('builds a 64 card deck with 12 specials worth 15 each', () => {
+  it('builds a 52 card deck plus four of each of the seven specials', () => {
     const deck = buildDeck();
-    expect(deck).toHaveLength(64);
+    expect(deck).toHaveLength(52 + 7 * 4);
     const specials = deck.filter((item) => item.kind === 'special');
-    expect(specials).toHaveLength(12);
-    for (const special of specials) expect(special.value).toBe(15);
+    expect(specials).toHaveLength(28);
+    for (const special of specials) {
+      const expected = special.specialType === 'skru_green' ? 0 : special.specialType === 'skru_red' ? 25 : 10;
+      expect(special.value).toBe(expected);
+    }
+  });
+
+  it('labels the two Skru cards and بصرا separately', () => {
+    const deck = buildDeck();
+    const labelOf = (type: string) => deck.find((item) => item.specialType === type)?.label;
+    expect(labelOf('skru_green')).toBe('سكرو خضراء');
+    expect(labelOf('skru_red')).toBe('سكرو حمراء');
+    expect(labelOf('basra')).toBe('بصرا');
+    expect(labelOf('take_give')).toBe('خد وهات');
+    expect(labelOf('give_only')).toBe('خود بس');
   });
 
   it('marks 7,8,9,10 as command cards', () => {

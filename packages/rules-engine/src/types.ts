@@ -1,7 +1,14 @@
 /** Shared types for the Skru rules engine. Server and client both consume these. */
 
 export type Suit = 'hearts' | 'diamonds' | 'clubs' | 'spades';
-export type SpecialType = 'eye_master' | 'swap' | 'replica';
+export type SpecialType =
+  | 'eye_master'
+  | 'swap'
+  | 'basra'
+  | 'take_give'
+  | 'give_only'
+  | 'skru_green'
+  | 'skru_red';
 export type CardKind = 'number' | 'face' | 'command' | 'special';
 
 export interface Card {
@@ -67,7 +74,10 @@ export type LogKind =
   | 'turn_center'
   | 'turn_swap'
   | 'turn_discard'
-  | 'turn_replica'
+  | 'turn_basra'
+  | 'turn_match'
+  | 'turn_take_center'
+  | 'turn_give'
   | 'peek_own'
   | 'peek_other'
   | 'eye_master'
@@ -96,9 +106,15 @@ export interface LegalActions {
   canTakeCenter: boolean;
   canReplica: boolean;
   canSkru: boolean;
+  /** A card in hand matches the centre card's rank, so it can go down on the centre. */
+  canPlayMatch: boolean;
+  /** Taking the centre card into the hand is available. */
+  canTakeCenterIntoHand: boolean;
+  /** The hand slots that match the centre card. */
+  matchingSlots: number[];
   /** True when a drawn card is waiting for swap/discard resolution. */
   awaitingResolution: boolean;
-  /** True when the drawn card has a usable effect (7,8,9,10, eye master, swap, replica). */
+  /** True when the drawn card has a usable effect (7,8,9,10, eye master, swap, basra). */
   pendingCardIsCommand: boolean;
 }
 
