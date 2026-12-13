@@ -146,7 +146,9 @@ describe('a full round of four deals', () => {
     const current = state.currentPlayerId!;
     const before = handOf(state, current).length;
     autoPlay(state, current);
-    expect(handOf(state, current)).toHaveLength(before);
+    // Hands move now: a match takes one off, taking the centre adds one.
+    expect(Math.abs(handOf(state, current).length - before)).toBeLessThanOrEqual(1);
+    expect(handOf(state, current).length).toBeGreaterThan(0);
     expect(state.currentPlayerId).not.toBe(current);
   });
 });
