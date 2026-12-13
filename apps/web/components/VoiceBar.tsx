@@ -29,6 +29,12 @@ export function VoiceBar({ voice, speakingNames }: { voice: VoiceState; speaking
 
       {voice.status === 'connected' ? (
         <>
+          {voice.needsAudioUnlock ? (
+            <Button size="sm" onClick={() => void voice.unlockAudio()}>
+              <Volume2 className="h-4 w-4" aria-hidden />
+              شغّل الصوت
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant={voice.muted ? 'danger' : 'secondary'}
