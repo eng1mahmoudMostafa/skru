@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ChatMessage, LogEntry } from '@skru/rules-engine';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -38,14 +38,28 @@ export function ChatPanel({
   messages,
   onSend,
   disabled,
+  onSeen,
 }: {
   messages: ChatMessage[];
   onSend: (text: string) => void;
   disabled?: boolean;
+  /** Called when the player opens the chat, so the avatar badge can clear. */
+  onSeen?: () => void;
 }) {
   const [text, setText] = useState('');
+  const seenRef = useRef(false);
+  const markSeen = () => {
+    if (seenRef.current) return;
+    seenRef.current = true;
+    onSeen?.();
+  };
   return (
-    <section className="felt-panel flex flex-col p-3" aria-label="الشات">
+    <section
+      className="felt-panel flex flex-col p-3"
+      aria-label="الشات"
+      onPointerDown={markSeen}
+      onFocus={markSeen}
+    >
       <h2 className="text-sm font-semibold text-white/80">الشات</h2>
       <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-xs" aria-live="polite">
         {messages.length === 0 ? <li className="text-white/40">لسه مفيش رسايل</li> : null}

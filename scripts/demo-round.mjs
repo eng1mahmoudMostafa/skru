@@ -54,9 +54,13 @@ async function act(client) {
   if (legal.awaitingResolution && state.pendingDrawnCard) {
     const drawn = state.pendingDrawnCard;
     const others = state.players.filter((player) => player.handCount > 0 && player.id !== state.viewerId);
-    const slot = Math.floor(Math.random() * 4);
-    if (drawn.specialType === 'replica' && Math.random() < 0.5) {
-      await emit(socket, 'game:resolve', { action: 'replica', slotIndex: slot });
+    const slot = Math.floor(Math.random() * Math.max(1, state.mySlots.length));
+    if (drawn.specialType === 'basra' && Math.random() < 0.5) {
+      await emit(socket, 'game:resolve', { action: 'basra', slotIndex: slot });
+    } else if (drawn.specialType === 'take_give') {
+      await emit(socket, 'game:command', { kind: 'take_give', mySlot: slot, targetPlayerId: pickRandom(others).id });
+    } else if (drawn.specialType === 'give_only') {
+      await emit(socket, 'game:command', { kind: 'give_only', mySlot: slot, targetPlayerId: pickRandom(others).id });
     } else if (drawn.rank === '7' || drawn.rank === '8') {
       await emit(socket, 'game:command', { kind: 'peek_own', slotIndex: slot });
     } else if (drawn.rank === '9' || drawn.rank === '10') {
@@ -77,8 +81,13 @@ async function act(client) {
     await emit(socket, 'game:skru');
     return;
   }
-  if (legal.canTakeCenter && Math.random() < 0.4) {
-    await emit(socket, 'game:center', { slotIndex: Math.floor(Math.random() * 4) });
+  // New turn model: match the centre, otherwise take it; drawing is the extra option.
+  if (legal.canPlayMatch && legal.matchingSlots.length > 0 && Math.random() < 0.7) {
+    await emit(socket, 'game:match', { slotIndex: pickRandom(legal.matchingSlots) });
+    return;
+  }
+  if (legal.canTakeCenterIntoHand) {
+    await emit(socket, 'game:take-center');
     return;
   }
   if (legal.canDraw) await emit(socket, 'game:draw');

@@ -12,6 +12,7 @@ export function Seat({
   isMe = false,
   speaking = false,
   compact = false,
+  hasUnreadChat = false,
   children,
 }: {
   player: PublicPlayer;
@@ -20,6 +21,8 @@ export function Seat({
   isMe?: boolean;
   speaking?: boolean;
   compact?: boolean;
+  /** A chat message from this player has not been read yet. */
+  hasUnreadChat?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -41,6 +44,15 @@ export function Seat({
         {player.avatar}
         {isHost ? (
           <Crown className="absolute -top-1 -left-1 h-3.5 w-3.5 text-gold-400" aria-label="الهوست" />
+        ) : null}
+        {hasUnreadChat ? (
+          <span
+            className="absolute -bottom-0.5 -left-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-gold-400 text-[9px] font-bold text-felt-900"
+            aria-label="رسالة شات جديدة"
+            title="عنده رسالة في الشات"
+          >
+            !
+          </span>
         ) : null}
       </div>
       <div className="min-w-0 flex-1">

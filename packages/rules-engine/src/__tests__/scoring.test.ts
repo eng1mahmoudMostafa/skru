@@ -36,7 +36,7 @@ describe('card values', () => {
     const specials = deck.filter((item) => item.kind === 'special');
     expect(specials).toHaveLength(28);
     for (const special of specials) {
-      const expected = special.specialType === 'skru_green' ? 0 : special.specialType === 'skru_red' ? 25 : 15;
+      const expected = special.specialType === 'skru_green' ? 0 : special.specialType === 'skru_red' ? 25 : 10;
       expect(special.value).toBe(expected);
     }
   });

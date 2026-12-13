@@ -47,6 +47,7 @@ export function RoomClient({ code }: { code: string }) {
   const [interaction, setInteraction] = useState<Interaction>({ kind: 'idle' });
   const [localError, setLocalError] = useState<string | null>(null);
   const [reveals, setReveals] = useState<PeekReveal[]>([]);
+  const [unreadChatFrom, setUnreadChatFrom] = useState<string[]>([]);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const seenKnowledge = useRef<Set<string>>(new Set());
   // Stable identity: a new function on every render would keep restarting the 4s peek timer.
@@ -100,6 +101,13 @@ export function RoomClient({ code }: { code: string }) {
     }, 500);
     return () => clearInterval(timer);
   }, [state?.phase, state?.currentPlayerId, state?.turnNumber, state?.settings.turnTimerSec, state]);
+
+  // A chat message from someone else leaves a badge on their avatar until the chat is opened.
+  useEffect(() => {
+    const last = chat[chat.length - 1];
+    if (!last || last.playerId === myId) return;
+    setUnreadChatFrom((current) => (current.includes(last.playerId) ? current : [...current, last.playerId]));
+  }, [chat, myId]);
 
   const names = useMemo(() => {
     const map: Record<string, string> = {};
@@ -258,6 +266,7 @@ export function RoomClient({ code }: { code: string }) {
             speakingIds={voice.speakingIds}
             myId={myId}
             revealedSlots={myRevealedSlots}
+            unreadChatFrom={unreadChatFrom}
             handlers={{
               onMySlotClick: canPickMySlots ? onMySlotClick : undefined,
               onOpponentSlotClick: canPickOpponent ? onOpponentSlotClick : undefined,
@@ -401,7 +410,12 @@ export function RoomClient({ code }: { code: string }) {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <EventLog entries={state.log} />
-        <ChatPanel messages={chat} onSend={(text) => void call('chat:send', { text })} disabled={isSpectator} />
+        <ChatPanel
+          messages={chat}
+          onSend={(text) => void call('chat:send', { text })}
+          disabled={isSpectator}
+          onSeen={() => setUnreadChatFrom([])}
+        />
       </div>
 
       <PeekOverlay reveals={reveals} names={names} onDone={clearReveals} />

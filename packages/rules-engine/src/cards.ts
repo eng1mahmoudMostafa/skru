@@ -3,14 +3,11 @@ import type { Card, SpecialType, Suit } from './types.js';
 /**
  * Card value table.
  *
- * Verified sources (see RULES_RESEARCH.md) describe the deck and the special
- * cards but do NOT publish a numeric value table. The Egyptian physical decks
- * (Nilco / Ektny) value every command card at 10 points. The product spec asks
- * for 15 for the three named specials, so 15 is the default here and the whole
- * table is one constant: change `SPECIAL_CARD_VALUE` to 10 to match the printed
- * decks, and nothing else in the engine has to move.
+ * The named special cards (عين سيد، خد وهات، خود بس، بصرا) are worth 10, matching the
+ * printed Egyptian decks; the two سكرو cards carry their own values (0 and 25) and
+ * never use this constant.
  */
-export const SPECIAL_CARD_VALUE = 15;
+export const SPECIAL_CARD_VALUE = 10;
 
 export const FACE_CARD_VALUE = 10;
 export const ACE_VALUE = 1;
