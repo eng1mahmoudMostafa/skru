@@ -60,7 +60,13 @@ export function useRoom(code: string | null): RoomConnection {
         void joinOrResume(code, me);
       }
     };
-    const onDisconnect = () => setConnected(false);
+    const onDisconnect = () => {
+      setConnected(false);
+      // A reconnect arrives with a new socket id, so the server has lost the link to
+      // this player. Clear the guard so the next connect resumes the seat again;
+      // without this the tab keeps a frozen table until a manual reload.
+      joinedRef.current = null;
+    };
     const onConnectError = () => setError('مش قادر أوصل للسيرفر. اتأكد إنه شغال.');
 
     socket.on('room:state', onState);
