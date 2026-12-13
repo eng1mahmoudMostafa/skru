@@ -73,6 +73,15 @@ export function RoomClient({ code }: { code: string }) {
     if (fresh.length > 0) setReveals(fresh);
   }, [state]);
 
+  /**
+   * A failed action leaves a banner until it is dismissed. Once the table moves on that
+   * banner is stale (for example "resolve the drawn card first" after the draw was
+   * resolved), so drop it whenever the game state advances.
+   */
+  useEffect(() => {
+    setLocalError(null);
+  }, [state?.turnNumber, state?.phase, state?.currentPlayerId, state?.dealInRound]);
+
   // The turn clock, mirrored from the server's setting.
   useEffect(() => {
     if (!state || state.phase !== 'playing' || !state.currentPlayerId) {
@@ -94,6 +103,12 @@ export function RoomClient({ code }: { code: string }) {
     });
     return map;
   }, [state]);
+
+  /** Only the slots inside the current peek window are drawn face up; the rest stay hidden. */
+  const myRevealedSlots = useMemo(
+    () => reveals.filter((reveal) => reveal.playerId === myId).map((reveal) => reveal.slotIndex),
+    [reveals, myId],
+  );
 
   const speakingNames = voice.speakingIds.map((id) => names[id] ?? '').filter(Boolean);
 
@@ -224,6 +239,7 @@ export function RoomClient({ code }: { code: string }) {
             hostId={snapshot!.hostId}
             speakingIds={voice.speakingIds}
             myId={myId}
+            revealedSlots={myRevealedSlots}
             handlers={{
               onMySlotClick: canPickMySlots ? onMySlotClick : undefined,
               onOpponentSlotClick: canPickOpponent ? onOpponentSlotClick : undefined,

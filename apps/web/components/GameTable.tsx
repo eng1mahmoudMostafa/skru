@@ -28,6 +28,8 @@ export function GameTable({
   speakingIds: string[];
   handlers: TableHandlers;
   myId: string;
+  /** Slots the player is allowed to see right now: peeks flip back down after the reveal window. */
+  revealedSlots: number[];
 }) {
   const me = state.players.find((player) => player.id === myId);
   const opponents = state.players.filter((player) => player.id !== myId);
@@ -126,19 +128,20 @@ export function GameTable({
         <div className="flex gap-1 sm:gap-2">
           {(state.mySlots ?? []).map((slot, slotIndex) => {
             const known = slot && slot !== 'hidden' ? (slot as Card) : null;
+            const faceUp = known !== null && revealedSlots.includes(slotIndex);
             const selected = handlers.selectedMySlots?.includes(slotIndex) ?? false;
             const onPick = handlers.onMySlotClick;
             return (
               <PlayingCard
                 key={slotIndex}
                 size="hand"
-                card={known}
+                card={faceUp ? known : null}
                 empty={slot === null}
-                faceDown={slot === 'hidden'}
+                faceDown={slot === 'hidden' || (known !== null && !faceUp)}
                 selected={selected}
                 disabled={!onPick || slot === null}
                 onClick={onPick ? () => onPick(slotIndex) : undefined}
-                label={known ? `بطاقتك: ${known.label}` : `بطاقتك المقلوبة رقم ${slotIndex + 1}`}
+                label={faceUp && known ? `بطاقتك: ${known.label}` : `بطاقتك المقلوبة رقم ${slotIndex + 1}`}
               />
             );
           })}
