@@ -1,0 +1,15 @@
+{
+  "demoPlayers": [
+    { "playerId": "demo-ahmed", "nickname": "أحمد", "avatar": "🦅" },
+    { "playerId": "demo-salem", "nickname": "سالم", "avatar": "🐺" },
+    { "playerId": "demo-mona", "nickname": "منى", "avatar": "🦊" },
+    { "playerId": "demo-huda", "nickname": "هدى", "avatar": "🐼" }
+  ],
+  "demoRoom": {
+    "mode": "solo",
+    "playerCount": 4,
+    "privacy": "private",
+    "voice": false,
+    "settings": { "threshold": 100, "silentRound": false, "doubleRound": false, "turnTimerSec": 30 }
+  }
+}

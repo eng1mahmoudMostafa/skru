@@ -1,0 +1,21 @@
+# Render blueprint for the Socket.IO game server.
+# Create the service from this file in the Render dashboard, then fill the secret env vars.
+services:
+  - type: web
+    name: skru-server
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npx tsx apps/server/src/index.ts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: WEB_ORIGIN
+        sync: false
+      - key: LIVEKIT_URL
+        sync: false
+      - key: LIVEKIT_API_KEY
+        sync: false
+      - key: LIVEKIT_API_SECRET
+        sync: false

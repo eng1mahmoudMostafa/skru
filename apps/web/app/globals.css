@@ -1,0 +1,52 @@
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-felt-900 text-white antialiased;
+  background-image: radial-gradient(circle at 50% 0%, #16593f 0%, #0b3527 45%, #08281d 100%);
+  background-attachment: fixed;
+}
+
+/* Focus states that survive on the dark felt, for keyboard and screen-reader users. */
+*:focus-visible {
+  outline: 3px solid #e3b872;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.felt-panel {
+  @apply rounded-3xl border border-white/10 bg-black/25 backdrop-blur-sm;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -1,0 +1,23 @@
+{
+  "name": "skru",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm run test -w @skru/rules-engine",
+    "typecheck": "npm run typecheck -w @skru/rules-engine && npm run typecheck -w @skru/server",
+    "dev:server": "npm run dev -w @skru/server",
+    "dev:web": "npm run dev -w @skru/web",
+    "demo": "node scripts/demo-round.mjs",
+    "build": "npm run build -w @skru/web"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1"
+  }
+}
