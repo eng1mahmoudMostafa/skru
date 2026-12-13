@@ -423,7 +423,9 @@ export type CommandEffect =
   | { kind: 'peek_other'; targetPlayerId: string; slotIndex: number }
   | { kind: 'eye_master_all' }
   | { kind: 'eye_master_own'; slotIndices: [number, number] }
-  | { kind: 'swap_players'; mySlot: number; targetPlayerId: string; targetSlot: number };
+  | { kind: 'swap_players'; mySlot: number; targetPlayerId: string; targetSlot: number }
+  | { kind: 'take_give'; mySlot: number; targetPlayerId: string }
+  | { kind: 'give_only'; mySlot: number; targetPlayerId: string };
 
 export function useCommand(state: GameState, playerId: string, effect: CommandEffect): PeekReveal[] {
   assertTurn(state, playerId);
@@ -499,6 +501,40 @@ export function useCommand(state: GameState, playerId: string, effect: CommandEf
       );
       const target = playerById(state, effect.targetPlayerId);
       addLog(state, 'swap_players', `${player.nickname} عمل مبادلة عمياني مع ${target.nickname}`, playerId, target.id);
+      break;
+    }
+    case 'take_give': {
+      if (card.specialType !== 'take_give') throw new RuleError('wrong_command', 'دي مش بطاقة خد وهات');
+      if (effect.targetPlayerId === playerId) throw new RuleError('bad_target', 'اختار لاعب تاني');
+      const targetHand = handOf(state, effect.targetPlayerId);
+      const given = removeFromHand(state, playerId, effect.mySlot);
+      const target = playerById(state, effect.targetPlayerId);
+      // Nobody sees the values: the card you take back is picked at random from their hand.
+      const takenIndex = targetHand.length > 0 ? randomInt(state, targetHand.length) : -1;
+      const taken = takenIndex >= 0 ? (removeFromHand(state, effect.targetPlayerId, takenIndex) as Card) : null;
+      const myHand = handOf(state, playerId);
+      if (taken) myHand.push(taken);
+      targetHand.push(given);
+      state.hands[playerId] = myHand;
+      state.hands[effect.targetPlayerId] = targetHand;
+      addLog(
+        state,
+        'turn_give',
+        `${player.nickname} عمل خد وهات مع ${target.nickname}: ادّاه ورقة وخد منه ورقة، الاتنين مقفولين`,
+        playerId,
+        target.id,
+      );
+      break;
+    }
+    case 'give_only': {
+      if (card.specialType !== 'give_only') throw new RuleError('wrong_command', 'دي مش بطاقة خود بس');
+      if (effect.targetPlayerId === playerId) throw new RuleError('bad_target', 'اختار لاعب تاني');
+      const given = removeFromHand(state, playerId, effect.mySlot);
+      const targetHand = handOf(state, effect.targetPlayerId);
+      targetHand.push(given);
+      state.hands[effect.targetPlayerId] = targetHand;
+      const target = playerById(state, effect.targetPlayerId);
+      addLog(state, 'turn_give', `${player.nickname} ادّى ورقة من عنده لـ ${target.nickname}`, playerId, target.id);
       break;
     }
     default:

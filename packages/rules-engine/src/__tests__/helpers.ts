@@ -33,7 +33,9 @@ export function cardOf(rank: string): Card {
   return { ...found, id: `${found.id}-forced` };
 }
 
-export function specialOf(type: 'eye_master' | 'swap' | 'basra'): Card {
+export function specialOf(
+  type: 'eye_master' | 'swap' | 'basra' | 'take_give' | 'give_only' | 'skru_green' | 'skru_red',
+): Card {
   const found = deck.find((card) => card.specialType === type);
   if (!found) throw new Error('no special');
   return { ...found, id: `${found.id}-forced` };

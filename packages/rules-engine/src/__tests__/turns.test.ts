@@ -14,6 +14,7 @@ import {
   serializeFor,
   takeCenter,
   useCommand,
+  useCommand,
 } from '../index.js';
 import { cardOf, forceNextDraw, makeGame, specialOf } from './helpers.js';
 
@@ -197,6 +198,51 @@ describe('turn model: match the centre or take it', () => {
     playMatch(state, current, 1);
     const known = state.knowledge[current].find((item) => item.card.id === 'known-2');
     expect(known?.slotIndex).toBe(1);
+  });
+});
+
+describe('give cards', () => {
+  it('خد وهات trades one card each way, face down', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    const other = state.players.find((player) => player.id !== current)!.id;
+    const takeGive = specialOf('take_give');
+    forceNextDraw(state, takeGive);
+    drawCard(state, current);
+    const myBefore = handCount(state, current);
+    const theirBefore = handCount(state, other);
+    const givenCard = handOf(state, current)[0]!;
+    const reveals = useCommand(state, current, { kind: 'take_give', mySlot: 0, targetPlayerId: other });
+    expect(reveals).toHaveLength(0);
+    expect(handCount(state, current)).toBe(myBefore);
+    expect(handCount(state, other)).toBe(theirBefore);
+    expect(handOf(state, other).some((card) => card?.id === givenCard.id)).toBe(true);
+    expect(state.currentPlayerId).not.toBe(current);
+  });
+
+  it('خود بس hands one card over with nothing back', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    const other = state.players.find((player) => player.id !== current)!.id;
+    forceNextDraw(state, specialOf('give_only'));
+    drawCard(state, current);
+    const myBefore = handCount(state, current);
+    const theirBefore = handCount(state, other);
+    useCommand(state, current, { kind: 'give_only', mySlot: 0, targetPlayerId: other });
+    expect(handCount(state, current)).toBe(myBefore - 1);
+    expect(handCount(state, other)).toBe(theirBefore + 1);
+    expect(state.currentPlayerId).not.toBe(current);
+  });
+
+  it('rejects خد وهات when the drawn card is something else', () => {
+    const state = makeGame(4);
+    const current = state.currentPlayerId!;
+    const other = state.players.find((player) => player.id !== current)!.id;
+    forceNextDraw(state, cardOf('5'));
+    drawCard(state, current);
+    expect(() => useCommand(state, current, { kind: 'take_give', mySlot: 0, targetPlayerId: other })).toThrowError(
+      /خد وهات/,
+    );
   });
 });
 
