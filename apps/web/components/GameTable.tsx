@@ -22,6 +22,7 @@ export function GameTable({
   speakingIds,
   handlers,
   myId,
+  revealedSlots,
 }: {
   state: SerializedState;
   hostId: string;
