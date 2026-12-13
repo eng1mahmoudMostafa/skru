@@ -385,13 +385,6 @@ export function RoomClient({ code }: { code: string }) {
                   خد المركزية في إيدك
                 </Button>
                 <Button
-                  variant="secondary"
-                  disabled={!state.legal.canReplica}
-                  onClick={() => setInteraction({ kind: 'pickSlot', action: 'basra' })}
-                >
-                  نسخ (Replica)
-                </Button>
-                <Button
                   variant={state.legal.canSkru ? 'primary' : 'outline'}
                   disabled={!state.legal.canSkru}
                   onClick={() => void call('game:skru')}

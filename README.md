@@ -166,3 +166,17 @@ Nothing in the code assumes localhost except the two defaults in `.env.example`.
 carries two HIGH advisories (CVE-2025-55184, CVE-2025-67779); Railway's deploy gate refuses to
 build a service whose lockfile contains them. The bump is a patch-level change inside the same
 major version and no app code changed for it.
+
+## Rules as implemented (v2)
+
+- Deck: one 52-card deck plus four of each named special. Named specials are worth **10**:
+  عين سيد, مبادلة, بصرا (the old نسخة طبق الأصل), خد وهات, خود بس.
+  The two Skru cards carry their own values: **سكرو خضراء = 0**, **سكرو حمراء = 25**.
+- Hands are not fixed at four. A hand shrinks when a matching card goes down on the centre and
+  grows when the player takes the centre card or is given one.
+- A turn: if the hand holds a card with the same **rank** as the centre card, put it on the
+  centre and the turn ends. Otherwise take the centre card into the hand and the turn ends.
+  Drawing from the pile stays available; a discarded card becomes the new centre card.
+- عين سيد / مبادلة / بصرا / خد وهات / خود بس only act when drawn from the pile, not when dealt.
+- The Skru call is unchanged: not in the first three turns of a deal, everyone else gets one
+  more turn after the call, and a wrong caller's score doubles.
