@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   autoPlay,
+  buildDeck,
   callSkru,
   drawCard,
   getLegalActions,
@@ -27,7 +28,7 @@ describe('deal set-up', () => {
     }
     expect(state.discard).toHaveLength(1);
     expect(state.discard[0].kind).not.toBe('special');
-    expect(state.deck.length).toBe(64 - 16 - 1);
+    expect(state.deck.length).toBe(buildDeck().length - 16 - 1);
     expect(state.currentPlayerId).not.toBe(state.dealerId);
   });
 });
@@ -118,27 +119,27 @@ describe('the three turn options', () => {
     expect(handCount(state, current)).toBe(4);
   });
 
-  it('replica throws one of your own cards away', () => {
+  it('basra throws one of your own cards away', () => {
     const state = makeGame(4);
     const current = state.currentPlayerId!;
-    const replica = specialOf('replica');
-    forceNextDraw(state, replica);
+    const basra = specialOf('basra');
+    forceNextDraw(state, basra);
     drawCard(state, current);
     expect(getLegalActions(state, current).canReplica).toBe(true);
     const removed = handOf(state, current)[1];
-    resolveDraw(state, current, { action: 'replica', slotIndex: 1 });
+    resolveDraw(state, current, { action: 'basra', slotIndex: 1 });
     expect(handOf(state, current)[1]).toBeNull();
     expect(handCount(state, current)).toBe(3);
-    expect(state.discard.slice(-2).map((card) => card.id)).toEqual([removed!.id, replica.id]);
+    expect(state.discard.slice(-2).map((card) => card.id)).toEqual([removed!.id, basra.id]);
   });
 
-  it('rejects replica when the drawn card is not a replica', () => {
+  it('rejects basra when the drawn card is not a basra', () => {
     const state = makeGame(4);
     const current = state.currentPlayerId!;
     forceNextDraw(state, cardOf('5'));
     drawCard(state, current);
     expect(getLegalActions(state, current).canReplica).toBe(false);
-    expect(() => resolveDraw(state, current, { action: 'replica', slotIndex: 0 })).toThrowError(/النسخ/);
+    expect(() => resolveDraw(state, current, { action: 'basra', slotIndex: 0 })).toThrowError(/النسخ/);
   });
 });
 

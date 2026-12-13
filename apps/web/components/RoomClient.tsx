@@ -20,7 +20,7 @@ import { cn } from '@/lib/cn';
 
 type Interaction =
   | { kind: 'idle' }
-  | { kind: 'pickSlot'; action: 'center' | 'replica' | 'swapDrawn' | 'peekOwn' }
+  | { kind: 'pickSlot'; action: 'center' | 'basra' | 'swapDrawn' | 'peekOwn' }
   | { kind: 'peekOther' }
   | { kind: 'swapPlayers'; mySlot?: number }
   | { kind: 'eyeMasterOwn'; picked: number[] };
@@ -28,7 +28,7 @@ type Interaction =
 const HINTS: Record<string, string> = {
   idle: '',
   center: 'اختار بطاقة من إيدك تستبدلها بالمركزية (من غير ما تشوف اللي هتطلع).',
-  replica: 'اختار البطاقة اللي عايز ترميها من إيدك.',
+  basra: 'اختار البطاقة اللي عايز ترميها من إيدك.',
   swapDrawn: 'اختار مكان البطاقة المسحوبة في إيدك.',
   peekOwn: 'اختار بطاقة من إيدك تشوفها.',
   peekOther: 'اختار بطاقة عند لاعب تاني تشوفها.',
@@ -117,7 +117,7 @@ export function RoomClient({ code }: { code: string }) {
       const action = interaction.action;
       setInteraction({ kind: 'idle' });
       if (action === 'center') void call('game:center', { slotIndex });
-      if (action === 'replica') void call('game:resolve', { action: 'replica', slotIndex });
+      if (action === 'basra') void call('game:resolve', { action: 'basra', slotIndex });
       if (action === 'swapDrawn') void call('game:resolve', { action: 'swap', slotIndex });
       if (action === 'peekOwn') void call('game:command', { kind: 'peek_own', slotIndex });
       return;
@@ -312,8 +312,8 @@ export function RoomClient({ code }: { code: string }) {
                     مبادلة مع خصم
                   </Button>
                 ) : null}
-                {drawn.specialType === 'replica' ? (
-                  <Button variant="secondary" onClick={() => setInteraction({ kind: 'pickSlot', action: 'replica' })}>
+                {drawn.specialType === 'basra' ? (
+                  <Button variant="secondary" onClick={() => setInteraction({ kind: 'pickSlot', action: 'basra' })}>
                     <Layers className="h-4 w-4" aria-hidden />
                     نسخ: ارمي بطاقة من إيدك
                   </Button>
@@ -341,7 +341,7 @@ export function RoomClient({ code }: { code: string }) {
                 <Button
                   variant="secondary"
                   disabled={!state.legal.canReplica}
-                  onClick={() => setInteraction({ kind: 'pickSlot', action: 'replica' })}
+                  onClick={() => setInteraction({ kind: 'pickSlot', action: 'basra' })}
                 >
                   نسخ (Replica)
                 </Button>

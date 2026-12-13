@@ -1,7 +1,14 @@
 /** Shared types for the Skru rules engine. Server and client both consume these. */
 
 export type Suit = 'hearts' | 'diamonds' | 'clubs' | 'spades';
-export type SpecialType = 'eye_master' | 'swap' | 'replica';
+export type SpecialType =
+  | 'eye_master'
+  | 'swap'
+  | 'basra'
+  | 'take_give'
+  | 'give_only'
+  | 'skru_green'
+  | 'skru_red';
 export type CardKind = 'number' | 'face' | 'command' | 'special';
 
 export interface Card {
@@ -67,7 +74,7 @@ export type LogKind =
   | 'turn_center'
   | 'turn_swap'
   | 'turn_discard'
-  | 'turn_replica'
+  | 'turn_basra'
   | 'peek_own'
   | 'peek_other'
   | 'eye_master'
@@ -98,7 +105,7 @@ export interface LegalActions {
   canSkru: boolean;
   /** True when a drawn card is waiting for swap/discard resolution. */
   awaitingResolution: boolean;
-  /** True when the drawn card has a usable effect (7,8,9,10, eye master, swap, replica). */
+  /** True when the drawn card has a usable effect (7,8,9,10, eye master, swap, basra). */
   pendingCardIsCommand: boolean;
 }
 

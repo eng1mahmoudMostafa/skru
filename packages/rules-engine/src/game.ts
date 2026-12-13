@@ -254,7 +254,7 @@ export function getLegalActions(state: GameState, playerId: string): LegalAction
   return {
     canDraw: isTurn && !pending,
     canTakeCenter: isTurn && !pending && state.discard.length > 0,
-    canReplica: Boolean(pending && pending.card.specialType === 'replica'),
+    canReplica: Boolean(pending && pending.card.specialType === 'basra'),
     canSkru: isTurn && !pending && !state.skruCallerId && state.turnNumber >= SKRU_MIN_TURNS,
     awaitingResolution: Boolean(pending),
     pendingCardIsCommand: Boolean(pending && isCommandCard(pending.card)),
@@ -276,7 +276,7 @@ export function drawCard(state: GameState, playerId: string): Card {
 export type ResolveAction =
   | { action: 'swap'; slotIndex: number }
   | { action: 'discard' }
-  | { action: 'replica'; slotIndex: number };
+  | { action: 'basra'; slotIndex: number };
 
 export function resolveDraw(state: GameState, playerId: string, move: ResolveAction): void {
   assertTurn(state, playerId);
@@ -297,7 +297,7 @@ export function resolveDraw(state: GameState, playerId: string, move: ResolveAct
     state.discard.push(pending.card);
     addLog(state, 'turn_discard', `${player.nickname} رمى الورقة المسحوبة على الأرض`, playerId);
   } else {
-    if (pending.card.specialType !== 'replica') throw new RuleError('not_replica', 'النسخ متاح بس لو سحبت بطاقة نسخة طبق الأصل');
+    if (pending.card.specialType !== 'basra') throw new RuleError('not_basra', 'النسخ متاح بس لو سحبت بطاقة بصرا');
     assertSlot(hand, move.slotIndex);
     const removed = hand[move.slotIndex];
     hand[move.slotIndex] = null;
@@ -306,7 +306,7 @@ export function resolveDraw(state: GameState, playerId: string, move: ResolveAct
     state.knowledge[playerId] = (state.knowledge[playerId] ?? []).filter(
       (item) => !(item.playerId === playerId && item.slotIndex === move.slotIndex),
     );
-    addLog(state, 'turn_replica', `${player.nickname} رمى بطاقة من إيده بالنسخة (بقى عنده ${handCount(state, playerId)})`, playerId);
+    addLog(state, 'turn_basra', `${player.nickname} رمى بطاقة من إيده بالنسخة (بقى عنده ${handCount(state, playerId)})`, playerId);
   }
 
   state.pendingDraw = null;
