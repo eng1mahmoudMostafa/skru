@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Hand, Layers, LogOut, Repeat2, Sparkles } from 'lucide-react';
+import { ArrowRight, Gift, Hand, Layers, LogOut, Repeat2, Sparkles } from 'lucide-react';
 import type { PeekReveal, SerializedState } from '@skru/rules-engine';
 import { Button } from './ui/button';
 import { GameTable } from './GameTable';
@@ -20,7 +20,8 @@ import { cn } from '@/lib/cn';
 
 type Interaction =
   | { kind: 'idle' }
-  | { kind: 'pickSlot'; action: 'center' | 'basra' | 'swapDrawn' | 'peekOwn' }
+  | { kind: 'pickSlot'; action: 'center' | 'basra' | 'swapDrawn' | 'peekOwn' | 'takeGive' | 'giveOnly' | 'match' }
+  | { kind: 'giveTarget'; action: 'takeGive' | 'giveOnly'; mySlot: number }
   | { kind: 'peekOther' }
   | { kind: 'swapPlayers'; mySlot?: number }
   | { kind: 'eyeMasterOwn'; picked: number[] };
@@ -34,6 +35,10 @@ const HINTS: Record<string, string> = {
   peekOther: 'اختار بطاقة عند لاعب تاني تشوفها.',
   swapPlayers: 'اختار بطاقتك الأول، وبعدين بطاقة الخصم.',
   eyeMasterOwn: 'اختار كارتين من إيدك (١ من ٢).',
+  takeGive: 'اختار ورقة من إيدك تدّيها، وبعدين اختار الخصم اللي تاخد منه ورقة.',
+  giveOnly: 'اختار ورقة من إيدك تدّيها، وبعدين اختار اللاعب اللي تاخدها.',
+  giveTarget: 'اختار اللاعب اللي هتاخد منه/تدّيله.',
+  match: 'اختار الورقة المطابقة للمركزية من إيدك.',
 };
 
 export function RoomClient({ code }: { code: string }) {
@@ -120,6 +125,8 @@ export function RoomClient({ code }: { code: string }) {
       if (action === 'basra') void call('game:resolve', { action: 'basra', slotIndex });
       if (action === 'swapDrawn') void call('game:resolve', { action: 'swap', slotIndex });
       if (action === 'peekOwn') void call('game:command', { kind: 'peek_own', slotIndex });
+      if (action === 'takeGive' || action === 'giveOnly') setInteraction({ kind: 'giveTarget', action, mySlot: slotIndex });
+      if (action === 'match') void call('game:match', { slotIndex });
       return;
     }
     if (interaction.kind === 'swapPlayers' && interaction.mySlot === undefined) {
@@ -138,6 +145,16 @@ export function RoomClient({ code }: { code: string }) {
   };
 
   const onOpponentSlotClick = (playerId: string, slotIndex: number) => {
+    if (interaction.kind === 'giveTarget') {
+      const { action, mySlot } = interaction;
+      setInteraction({ kind: 'idle' });
+      void call('game:command', {
+        kind: action === 'takeGive' ? 'take_give' : 'give_only',
+        mySlot,
+        targetPlayerId: playerId,
+      });
+      return;
+    }
     if (interaction.kind === 'peekOther') {
       setInteraction({ kind: 'idle' });
       void call('game:command', { kind: 'peek_other', targetPlayerId: playerId, slotIndex });
@@ -176,7 +193,8 @@ export function RoomClient({ code }: { code: string }) {
     interaction.kind === 'pickSlot' ||
     interaction.kind === 'eyeMasterOwn' ||
     (interaction.kind === 'swapPlayers' && interaction.mySlot === undefined);
-  const canPickOpponent = interaction.kind === 'peekOther' || interaction.kind === 'swapPlayers';
+  const canPickOpponent =
+    interaction.kind === 'peekOther' || interaction.kind === 'swapPlayers' || interaction.kind === 'giveTarget';
 
   return (
     <main className="mx-auto max-w-3xl space-y-3 p-3 pb-24">
@@ -312,6 +330,18 @@ export function RoomClient({ code }: { code: string }) {
                     مبادلة مع خصم
                   </Button>
                 ) : null}
+                {drawn.specialType === 'take_give' ? (
+                  <Button variant="secondary" onClick={() => setInteraction({ kind: 'pickSlot', action: 'takeGive' })}>
+                    <Repeat2 className="h-4 w-4" aria-hidden />
+                    خد وهات: اختار ورقة تدّيها
+                  </Button>
+                ) : null}
+                {drawn.specialType === 'give_only' ? (
+                  <Button variant="secondary" onClick={() => setInteraction({ kind: 'pickSlot', action: 'giveOnly' })}>
+                    <Gift className="h-4 w-4" aria-hidden />
+                    خود بس: ادّي ورقة
+                  </Button>
+                ) : null}
                 {drawn.specialType === 'basra' ? (
                   <Button variant="secondary" onClick={() => setInteraction({ kind: 'pickSlot', action: 'basra' })}>
                     <Layers className="h-4 w-4" aria-hidden />
@@ -333,10 +363,17 @@ export function RoomClient({ code }: { code: string }) {
                 </Button>
                 <Button
                   variant="secondary"
-                  disabled={!state.legal.canTakeCenter}
-                  onClick={() => setInteraction({ kind: 'pickSlot', action: 'center' })}
+                  disabled={!state.legal.canPlayMatch}
+                  onClick={() => setInteraction({ kind: 'pickSlot', action: 'match' })}
                 >
-                  استبدل بالمركزية
+                  نزّل ورقة مطابقة
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={!state.legal.canTakeCenterIntoHand}
+                  onClick={() => void call('game:take-center')}
+                >
+                  خد المركزية في إيدك
                 </Button>
                 <Button
                   variant="secondary"

@@ -126,7 +126,7 @@ export function GameTable({
           {me ? <span>· نقاط الجولة: {formatNumber(me.roundScore)}</span> : null}
           {me ? <span>· المجموع: {formatNumber(me.score)}</span> : null}
         </div>
-        <div className="flex gap-1 sm:gap-2">
+        <div className="flex flex-wrap justify-center gap-1 sm:gap-2">
           {(state.mySlots ?? []).map((slot, slotIndex) => {
             const known = slot && slot !== 'hidden' ? (slot as Card) : null;
             const faceUp = known !== null && revealedSlots.includes(slotIndex);

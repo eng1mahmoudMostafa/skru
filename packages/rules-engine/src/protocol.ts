@@ -68,6 +68,8 @@ export interface ClientToServerEvents {
   'game:draw': (ack: (result: Ack<{ card: SerializedState['pendingDrawnCard'] }>) => void) => void;
   'game:resolve': (payload: ResolveAction, ack: (result: Ack) => void) => void;
   'game:center': (payload: { slotIndex: number }, ack: (result: Ack) => void) => void;
+  'game:match': (payload: { slotIndex: number }, ack: (result: Ack) => void) => void;
+  'game:take-center': (ack: (result: Ack) => void) => void;
   'game:command': (payload: CommandEffect, ack: (result: Ack) => void) => void;
   'game:skru': (ack: (result: Ack) => void) => void;
   'game:next': (ack: (result: Ack) => void) => void;
