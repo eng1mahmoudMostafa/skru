@@ -159,3 +159,10 @@ A cloud LiveKit project is only needed for a public deployment, where the `--dev
 3. **Voice** → LiveKit Cloud project; copy the wss URL, API key and secret into the server env.
 
 Nothing in the code assumes localhost except the two defaults in `.env.example`.
+
+## Version note: Next.js 14.2.35
+
+`next` is pinned to **14.2.35** (still Next.js 14). The original scaffold used 14.2.5, which
+carries two HIGH advisories (CVE-2025-55184, CVE-2025-67779); Railway's deploy gate refuses to
+build a service whose lockfile contains them. The bump is a patch-level change inside the same
+major version and no app code changed for it.

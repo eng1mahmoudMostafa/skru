@@ -12,7 +12,8 @@
     "dev:server": "npm run dev -w @skru/server",
     "dev:web": "npm run dev -w @skru/web",
     "demo": "node scripts/demo-round.mjs",
-    "build": "npm run build -w @skru/web"
+    "build": "npm run build -w @skru/web",
+    "start": "npm run start -w @skru/web"
   },
   "engines": {
     "node": ">=20"
